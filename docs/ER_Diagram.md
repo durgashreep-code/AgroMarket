@@ -10,20 +10,20 @@ erDiagram
     Buyer ||--o{ DeliveryRoute : receives
     Farm {
         int FarmID PK
-        varchar FarmName
-        varchar Region
-        varchar OwnerName
+        nvarchar FarmName
+        nvarchar Region
+        nvarchar OwnerName
     }
     Buyer {
         int BuyerID PK
-        varchar BusinessName
-        varchar ContactEmail
-        varchar City
+        nvarchar BusinessName
+        nvarchar ContactEmail
+        nvarchar City
     }
     Produce {
         int ProduceID PK
         int FarmID FK
-        varchar CropName
+        nvarchar CropName
         decimal QuantityKg
         decimal PricePerKg
         date HarvestDate
@@ -33,7 +33,7 @@ erDiagram
         int OrderID PK
         int BuyerID FK
         date OrderDate
-        varchar Status
+        nvarchar Status
         decimal TotalAmount
     }
     OrderItem {
@@ -52,3 +52,5 @@ erDiagram
 ```
 
 The six relationships are implemented using foreign keys. OrderItem resolves the many-to-many relationship between Order and Produce. Data is organized into atomic columns, with non-key attributes dependent on each table's primary key. TotalAmount is a required derived value that the future service must keep consistent.
+
+SQL Server database: AgroMarketDB. All six primary keys use INT IDENTITY(1,1); foreign keys use INT. Date columns use DATE and quantities/prices use DECIMAL.

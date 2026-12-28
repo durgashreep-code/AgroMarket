@@ -1,60 +1,72 @@
 USE AgroMarketDB;
-SHOW TABLES;
-DESCRIBE Farm;
-DESCRIBE Buyer;
-DESCRIBE Produce;
-DESCRIBE `Order`;
-DESCRIBE OrderItem;
-DESCRIBE DeliveryRoute;
+GO
+SET NOCOUNT ON;
+SELECT @@VERSION AS SQLServerVersion;
+SELECT name AS TableName FROM sys.tables ORDER BY name;
 
-SELECT 'Farm' AS table_name, COUNT(*) AS records FROM Farm
-UNION ALL SELECT 'Buyer',COUNT(*) FROM Buyer
-UNION ALL SELECT 'Produce',COUNT(*) FROM Produce
-UNION ALL SELECT 'Order',COUNT(*) FROM `Order`
-UNION ALL SELECT 'OrderItem',COUNT(*) FROM OrderItem
-UNION ALL SELECT 'DeliveryRoute',COUNT(*) FROM DeliveryRoute;
+SELECT TABLE_NAME,COLUMN_NAME,DATA_TYPE,CHARACTER_MAXIMUM_LENGTH,
+       NUMERIC_PRECISION,NUMERIC_SCALE,IS_NULLABLE,COLUMN_DEFAULT
+FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA='dbo'
+ORDER BY TABLE_NAME,ORDINAL_POSITION;
 
-SELECT TABLE_NAME,COLUMN_NAME,REFERENCED_TABLE_NAME,REFERENCED_COLUMN_NAME
-FROM INFORMATION_SCHEMA.KEY_COLUMN_USAGE
-WHERE TABLE_SCHEMA='AgroMarketDB' AND REFERENCED_TABLE_NAME IS NOT NULL;
+SELECT 'Farm' AS TableName, COUNT(*) AS TotalRecords FROM dbo.Farm
+UNION ALL SELECT 'Buyer',COUNT(*) FROM dbo.Buyer
+UNION ALL SELECT 'Produce',COUNT(*) FROM dbo.Produce
+UNION ALL SELECT 'Order',COUNT(*) FROM dbo.[Order]
+UNION ALL SELECT 'OrderItem',COUNT(*) FROM dbo.OrderItem
+UNION ALL SELECT 'DeliveryRoute',COUNT(*) FROM dbo.DeliveryRoute;
+
+SELECT fk.name AS ForeignKeyName, OBJECT_NAME(fk.parent_object_id) AS ChildTable,
+       COL_NAME(fc.parent_object_id,fc.parent_column_id) AS ChildColumn,
+       OBJECT_NAME(fk.referenced_object_id) AS ParentTable,
+       COL_NAME(fc.referenced_object_id,fc.referenced_column_id) AS ParentColumn
+FROM sys.foreign_keys fk JOIN sys.foreign_key_columns fc ON fk.object_id=fc.constraint_object_id;
 
 SELECT TABLE_NAME,CONSTRAINT_NAME,CONSTRAINT_TYPE
-FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
-WHERE TABLE_SCHEMA='AgroMarketDB' ORDER BY TABLE_NAME,CONSTRAINT_TYPE;
+FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS WHERE TABLE_SCHEMA='dbo'
+ORDER BY TABLE_NAME,CONSTRAINT_TYPE;
+SELECT OBJECT_NAME(parent_object_id) AS TableName,name,definition
+FROM sys.check_constraints;
+SELECT OBJECT_NAME(parent_object_id) AS TableName,name,definition
+FROM sys.default_constraints;
 
--- No rows expected: all stored totals must match their initial calculated totals.
+-- No rows expected: totals must match initial calculated totals.
 SELECT o.OrderID,o.TotalAmount,SUM(i.QuantityKg*p.PricePerKg) AS CalculatedTotal
-FROM `Order` o JOIN OrderItem i ON i.OrderID=o.OrderID
-JOIN Produce p ON p.ProduceID=i.ProduceID
+FROM dbo.[Order] o JOIN dbo.OrderItem i ON i.OrderID=o.OrderID
+JOIN dbo.Produce p ON p.ProduceID=i.ProduceID
 GROUP BY o.OrderID,o.TotalAmount
 HAVING o.TotalAmount<>SUM(i.QuantityKg*p.PricePerKg);
 
--- Inventory and near-expiry.
-SELECT f.FarmName,f.Region,p.* FROM Produce p JOIN Farm f USING(FarmID);
-SELECT ProduceID,CropName,QuantityKg,BestBeforeDate,DATEDIFF(BestBeforeDate,CURDATE()) AS DaysRemaining
-FROM Produce WHERE BestBeforeDate BETWEEN CURDATE() AND CURDATE()+INTERVAL 3 DAY
+-- Shared inventory and near-expiry.
+DECLARE @today DATE=CAST(GETDATE() AS DATE);
+SELECT f.FarmName,f.Region,p.* FROM dbo.Produce p JOIN dbo.Farm f ON f.FarmID=p.FarmID;
+SELECT ProduceID,CropName,QuantityKg,BestBeforeDate,DATEDIFF(day,@today,BestBeforeDate) AS DaysRemaining
+FROM dbo.Produce WHERE BestBeforeDate BETWEEN @today AND DATEADD(day,3,@today)
 AND QuantityKg>0 ORDER BY DaysRemaining,ProduceID;
+SELECT ProduceID,CropName,QuantityKg FROM dbo.Produce WHERE QuantityKg<50 ORDER BY QuantityKg;
 
-SELECT ProduceID,CropName,QuantityKg FROM Produce WHERE QuantityKg<50 ORDER BY QuantityKg;
+SELECT TOP (5) p.CropName,SUM(i.QuantityKg) AS OrderedKg
+FROM dbo.OrderItem i JOIN dbo.Produce p ON p.ProduceID=i.ProduceID
+JOIN dbo.[Order] o ON o.OrderID=i.OrderID WHERE o.Status<>N'Cancelled'
+GROUP BY p.CropName ORDER BY OrderedKg DESC,p.CropName;
 
-SELECT p.CropName,SUM(i.QuantityKg) AS OrderedKg
-FROM OrderItem i JOIN Produce p USING(ProduceID) JOIN `Order` o USING(OrderID)
-WHERE o.Status<>'Cancelled' GROUP BY p.CropName ORDER BY OrderedKg DESC,p.CropName LIMIT 5;
-
--- Revenue proxy, not net profit; no cost or historic line price exists in given schema.
+-- Revenue proxy, not net profit or historic sale-price revenue.
 SELECT f.FarmName,SUM(i.QuantityKg*p.PricePerKg) AS OrderedRevenue
-FROM Farm f JOIN Produce p USING(FarmID) JOIN OrderItem i USING(ProduceID)
-JOIN `Order` o USING(OrderID) WHERE o.Status<>'Cancelled'
+FROM dbo.Farm f JOIN dbo.Produce p ON p.FarmID=f.FarmID
+JOIN dbo.OrderItem i ON i.ProduceID=p.ProduceID
+JOIN dbo.[Order] o ON o.OrderID=i.OrderID WHERE o.Status<>N'Cancelled'
 GROUP BY f.FarmID,f.FarmName ORDER BY OrderedRevenue DESC;
 
 SELECT r.RouteID,f.FarmName,b.BusinessName,r.DistanceKm,r.EstimatedHours
-FROM DeliveryRoute r JOIN Farm f USING(FarmID) JOIN Buyer b USING(BuyerID);
+FROM dbo.DeliveryRoute r JOIN dbo.Farm f ON f.FarmID=r.FarmID
+JOIN dbo.Buyer b ON b.BuyerID=r.BuyerID;
 
-SELECT f.Region,DATE_FORMAT(o.OrderDate,'%Y-%m') AS OrderMonth,COUNT(DISTINCT o.OrderID) AS OrderCount
-FROM `Order` o JOIN OrderItem i USING(OrderID) JOIN Produce p USING(ProduceID)
-JOIN Farm f USING(FarmID) WHERE o.Status<>'Cancelled'
-GROUP BY f.Region,DATE_FORMAT(o.OrderDate,'%Y-%m') ORDER BY OrderMonth,f.Region;
+SELECT f.Region,CONVERT(char(7),o.OrderDate,120) AS OrderMonth,COUNT(DISTINCT o.OrderID) AS OrderCount
+FROM dbo.[Order] o JOIN dbo.OrderItem i ON i.OrderID=o.OrderID
+JOIN dbo.Produce p ON p.ProduceID=i.ProduceID JOIN dbo.Farm f ON f.FarmID=p.FarmID
+WHERE o.Status<>N'Cancelled'
+GROUP BY f.Region,CONVERT(char(7),o.OrderDate,120) ORDER BY OrderMonth,f.Region;
 
 SELECT b.BusinessName,COUNT(o.OrderID) AS OrderCount
-FROM Buyer b JOIN `Order` o USING(BuyerID)
+FROM dbo.Buyer b JOIN dbo.[Order] o ON o.BuyerID=b.BuyerID
 GROUP BY b.BuyerID,b.BusinessName HAVING COUNT(o.OrderID)>1;

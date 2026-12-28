@@ -4,10 +4,10 @@ Sprint goal: create and verify the AgroMarketDB relational database.
 
 | Task | Hours | State |
 |---|---:|---|
-| S1-T1 Repository and project structure | 2 | In progress: publish files |
+| S1-T1 Repository and project structure | 2 | Done: GitHub repository and packages published |
 | S1-T2 ER diagram | 3 | Done |
-| S1-T3 DDL scripts | 4 | Prepared; execute on MySQL |
-| S1-T4 Sample data | 2 | Prepared; execute on MySQL |
+| S1-T3 DDL scripts | 4 | Prepared; execute on SQL Server |
+| S1-T4 Sample data | 2 | Prepared; execute on SQL Server |
 | S1-T5 Verify constraints | 3 | To do: locally run and record |
 | S1-T6 Review, demo and sprint-1 tag | 1 | To do |
 
@@ -18,4 +18,4 @@ Sprint goal: create and verify the AgroMarketDB relational database.
 - Retrospective: record one thing that worked and one improvement after the demo.
 
 ## Verification evidence
-Record actual MySQL version, date, result counts and observed error codes. Attach actual Workbench screenshots after running the scripts. Do not mark checks as passed until observed.
+Record actual SQL Server version, date, result counts and observed error codes. Attach actual SSMS screenshots after running the scripts. Do not mark checks as passed until observed.
