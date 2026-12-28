@@ -76,4 +76,4 @@ If there are no additional changes, skip the commit step. Do not tag until verif
 
 ## Status
 
-Sprint 1 SQL and documentation are prepared. The original schema and 350 sample rows were verified by the student. The revised scripts have not yet been executed against SQL Server; manual constraint verification is pending. Python entity classes, services, unit tests and console menu are intentionally deferred to Sprints 2–4.
+Sprint 1 database verification was reported by the student on 28 December 2026: all 18 negative tests returned their expected SQL Server errors, the default order status was Placed, and the six tables retained 350 records after rollback. See [Sprint 1 verification evidence](docs/Sprint_1.md#verification-evidence). The simplified schema and seed scripts have not been rerun on a fresh instance. The sprint review/tag remains to be finalized. Python entity classes, services, unit tests and console menu are intentionally deferred to Sprints 2–4.
