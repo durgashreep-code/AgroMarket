@@ -59,3 +59,12 @@ AND DATEADD(day, 3, CAST(GETDATE() AS DATE));
 
 -- Verify constraints visually in SSMS: AgroMarketDB > Tables > table > Keys/Constraints.
 -- Run 04_constraint_tests.sql for actual valid/invalid insert checks.
+
+-- 6. Verify that the generated primary keys have no duplicate values.
+-- Every query below should return zero rows.
+SELECT FarmID, COUNT(*) AS DuplicateCount FROM dbo.Farm GROUP BY FarmID HAVING COUNT(*) > 1;
+SELECT BuyerID, COUNT(*) AS DuplicateCount FROM dbo.Buyer GROUP BY BuyerID HAVING COUNT(*) > 1;
+SELECT ProduceID, COUNT(*) AS DuplicateCount FROM dbo.Produce GROUP BY ProduceID HAVING COUNT(*) > 1;
+SELECT OrderID, COUNT(*) AS DuplicateCount FROM dbo.[Order] GROUP BY OrderID HAVING COUNT(*) > 1;
+SELECT OrderItemID, COUNT(*) AS DuplicateCount FROM dbo.OrderItem GROUP BY OrderItemID HAVING COUNT(*) > 1;
+SELECT RouteID, COUNT(*) AS DuplicateCount FROM dbo.DeliveryRoute GROUP BY RouteID HAVING COUNT(*) > 1;
