@@ -1,98 +1,152 @@
--- SQL Server constraint verification. Execute the WHOLE file after sample data.
--- No test rows are retained. Identity sequences may advance.
+-- Sprint 1: Manually verify valid and invalid INSERT statements.
+-- Run in a new SSMS query window after sample data has been inserted.
+-- With XACT_ABORT OFF, ordinary constraint violations reject the INSERT;
+-- ROLLBACK removes any test rows. Auto-generated identity numbers may skip.
+-- Run the valid block first, then each numbered block separately, including
+-- BEGIN TRANSACTION and ROLLBACK TRANSACTION. Errors in tests 1-18 are EXPECTED.
 USE AgroMarketDB;
 GO
-SET NOCOUNT ON;
 SET XACT_ABORT OFF;
-IF @@TRANCOUNT <> 0 THROW 50002, 'Run in a new query window without an active transaction.', 1;
-IF NOT EXISTS(SELECT 1 FROM dbo.Farm WHERE FarmID=1)
-OR NOT EXISTS(SELECT 1 FROM dbo.Buyer WHERE BuyerID=1)
-OR NOT EXISTS(SELECT 1 FROM dbo.Produce WHERE ProduceID=1)
-OR NOT EXISTS(SELECT 1 FROM dbo.[Order] WHERE OrderID=1)
-OR NOT EXISTS(SELECT 1 FROM dbo.OrderItem)
-OR NOT EXISTS(SELECT 1 FROM dbo.DeliveryRoute)
-    THROW 50003, 'Execute sample data first.', 1;
+GO
 
-DECLARE @today DATE=CAST(GETDATE() AS DATE),
-        @farm INT,@buyer INT,@produce INT,@ord INT,@status NVARCHAR(20);
-DECLARE @Results TABLE(TestName NVARCHAR(100), Expected NVARCHAR(50), Observed NVARCHAR(50), Result NVARCHAR(10));
-BEGIN TRY
-    BEGIN TRANSACTION;
-    INSERT dbo.Farm(FarmName,Region,OwnerName) VALUES(N'Test farm',N'Test',N'Test');
-    SET @farm=CONVERT(INT,SCOPE_IDENTITY());
-    INSERT dbo.Buyer(BusinessName,ContactEmail,City) VALUES(N'Test buyer',N'test@example.com',N'Test');
-    SET @buyer=CONVERT(INT,SCOPE_IDENTITY());
-    INSERT dbo.Produce(FarmID,CropName,QuantityKg,PricePerKg,HarvestDate,BestBeforeDate)
-    VALUES(@farm,N'Test crop',0,0,@today,@today);
-    SET @produce=CONVERT(INT,SCOPE_IDENTITY());
-    INSERT dbo.[Order](BuyerID,OrderDate,TotalAmount) VALUES(@buyer,@today,0);
-    SET @ord=CONVERT(INT,SCOPE_IDENTITY());
-    SELECT @status=Status FROM dbo.[Order] WHERE OrderID=@ord;
-    INSERT dbo.OrderItem(OrderID,ProduceID,QuantityKg) VALUES(@ord,1,1);
-    INSERT dbo.DeliveryRoute(FarmID,BuyerID,DistanceKm,EstimatedHours) VALUES(@farm,@buyer,50,1.25);
-    ROLLBACK TRANSACTION;
-    INSERT @Results VALUES(N'Valid rows in all six tables',N'Accepted',N'Accepted',N'PASS');
-    INSERT @Results VALUES(N'Default order status',N'Placed',COALESCE(@status,N'NULL'),CASE WHEN @status=N'Placed' THEN N'PASS' ELSE N'FAIL' END);
-END TRY
-BEGIN CATCH
-    IF XACT_STATE()<>0 ROLLBACK TRANSACTION;
-    INSERT @Results VALUES(N'Valid rows in all six tables',N'Accepted',CONVERT(NVARCHAR(50),ERROR_NUMBER()),N'FAIL');
-END CATCH;
+-- VALID TEST: all six inserts should succeed; the default order status is Placed.
+BEGIN TRANSACTION;
+INSERT INTO dbo.Farm(FarmName, Region, OwnerName) VALUES(N'Test farm',N'Test region',N'Test owner');
+INSERT INTO dbo.Buyer(BusinessName, ContactEmail, City) VALUES(N'Test buyer',N'test@example.com',N'Test city');
+INSERT INTO dbo.Produce(FarmID, CropName, QuantityKg, PricePerKg, HarvestDate, BestBeforeDate)
+VALUES(1,N'Test crop',0,0,'2026-01-01','2026-01-01');
+INSERT INTO dbo.[Order](BuyerID, OrderDate, TotalAmount)
+VALUES(1,'2026-01-01',0);
+SELECT OrderID, Status FROM dbo.[Order] WHERE BuyerID=1 AND OrderDate='2026-01-01' AND TotalAmount=0; -- Placed
+INSERT INTO dbo.OrderItem(OrderID, ProduceID, QuantityKg) VALUES(1,1,1);
+INSERT INTO dbo.DeliveryRoute(FarmID, BuyerID, DistanceKm, EstimatedHours) VALUES(1,1,50,1.25);
+ROLLBACK TRANSACTION;
+GO
 
--- Every invalid insert is executed in its own transaction and rolled back, even if it unexpectedly succeeds.
-DECLARE @Tests TABLE(ID INT IDENTITY(1,1), TestName NVARCHAR(100), Expected INT, Statement NVARCHAR(MAX), IdentityTable SYSNAME NULL);
-INSERT @Tests(TestName,Expected,Statement,IdentityTable) VALUES
-(N'Duplicate Farm PK',2627,N'INSERT dbo.Farm(FarmID,FarmName,Region,OwnerName) SELECT TOP(1) FarmID,FarmName,Region,OwnerName FROM dbo.Farm;',N'Farm'),
-(N'Duplicate Buyer PK',2627,N'INSERT dbo.Buyer(BuyerID,BusinessName,ContactEmail,City) SELECT TOP(1) BuyerID,BusinessName,ContactEmail,City FROM dbo.Buyer;',N'Buyer'),
-(N'Duplicate Produce PK',2627,N'INSERT dbo.Produce(ProduceID,FarmID,CropName,QuantityKg,PricePerKg,HarvestDate,BestBeforeDate) SELECT TOP(1) ProduceID,FarmID,CropName,QuantityKg,PricePerKg,HarvestDate,BestBeforeDate FROM dbo.Produce;',N'Produce'),
-(N'Duplicate Order PK',2627,N'INSERT dbo.[Order](OrderID,BuyerID,OrderDate,Status,TotalAmount) SELECT TOP(1) OrderID,BuyerID,OrderDate,Status,TotalAmount FROM dbo.[Order];',N'Order'),
-(N'Duplicate OrderItem PK',2627,N'INSERT dbo.OrderItem(OrderItemID,OrderID,ProduceID,QuantityKg) SELECT TOP(1) OrderItemID,OrderID,ProduceID,QuantityKg FROM dbo.OrderItem;',N'OrderItem'),
-(N'Duplicate DeliveryRoute PK',2627,N'INSERT dbo.DeliveryRoute(RouteID,FarmID,BuyerID,DistanceKm,EstimatedHours) SELECT TOP(1) RouteID,FarmID,BuyerID,DistanceKm,EstimatedHours FROM dbo.DeliveryRoute;',N'DeliveryRoute'),
-(N'Negative produce quantity',547,N'INSERT dbo.Produce(FarmID,CropName,QuantityKg,PricePerKg,HarvestDate,BestBeforeDate) VALUES(1,N''Test'',-1,10,@today,@today);',NULL),
-(N'Negative produce price',547,N'INSERT dbo.Produce(FarmID,CropName,QuantityKg,PricePerKg,HarvestDate,BestBeforeDate) VALUES(1,N''Test'',10,-1,@today,@today);',NULL),
-(N'Best-before before harvest',547,N'INSERT dbo.Produce(FarmID,CropName,QuantityKg,PricePerKg,HarvestDate,BestBeforeDate) VALUES(1,N''Test'',10,10,@today,DATEADD(day,-1,@today));',NULL),
-(N'Zero order item quantity',547,N'INSERT dbo.OrderItem(OrderID,ProduceID,QuantityKg) VALUES(1,1,0);',NULL),
-(N'Negative order item quantity',547,N'INSERT dbo.OrderItem(OrderID,ProduceID,QuantityKg) VALUES(1,1,-1);',NULL),
-(N'Produce missing farm FK',547,N'INSERT dbo.Produce(FarmID,CropName,QuantityKg,PricePerKg,HarvestDate,BestBeforeDate) VALUES(-1,N''Test'',10,10,@today,@today);',NULL),
-(N'Order missing buyer FK',547,N'INSERT dbo.[Order](BuyerID,OrderDate,TotalAmount) VALUES(-1,@today,0);',NULL),
-(N'OrderItem missing order FK',547,N'INSERT dbo.OrderItem(OrderID,ProduceID,QuantityKg) VALUES(-1,1,1);',NULL),
-(N'OrderItem missing produce FK',547,N'INSERT dbo.OrderItem(OrderID,ProduceID,QuantityKg) VALUES(1,-1,1);',NULL),
-(N'DeliveryRoute missing farm FK',547,N'INSERT dbo.DeliveryRoute(FarmID,BuyerID,DistanceKm,EstimatedHours) VALUES(-1,1,50,1);',NULL),
-(N'DeliveryRoute missing buyer FK',547,N'INSERT dbo.DeliveryRoute(FarmID,BuyerID,DistanceKm,EstimatedHours) VALUES(1,-1,50,1);',NULL),
-(N'Explicit NULL order status',515,N'INSERT dbo.[Order](BuyerID,OrderDate,Status,TotalAmount) VALUES(1,@today,NULL,0);',NULL);
+-- TEST 1: Duplicate Farm primary key. Expected SQL Server error 2627.
+BEGIN TRANSACTION;
+SET IDENTITY_INSERT dbo.Farm ON;
+INSERT INTO dbo.Farm(FarmID,FarmName,Region,OwnerName) VALUES(1,N'Duplicate',N'Test',N'Test');
+SET IDENTITY_INSERT dbo.Farm OFF;
+ROLLBACK TRANSACTION;
+GO
 
-DECLARE @i INT=1,@name NVARCHAR(100),@expected INT,@sql NVARCHAR(MAX),@identity SYSNAME,@actual INT,@toggle NVARCHAR(300),@enabled BIT;
-WHILE @i<=(SELECT MAX(ID) FROM @Tests)
-BEGIN
-    SELECT @name=TestName,@expected=Expected,@sql=Statement,@identity=IdentityTable FROM @Tests WHERE ID=@i;
-    SET @actual=0;
-    SET @enabled=0;
-    BEGIN TRY
-        BEGIN TRANSACTION;
-        IF @identity IS NOT NULL
-        BEGIN
-            SET @toggle=N'SET IDENTITY_INSERT dbo.'+QUOTENAME(@identity)+N' ON;';
-            EXEC sys.sp_executesql @toggle;
-            SET @enabled=1;
-        END;
-        EXEC sys.sp_executesql @sql,N'@today DATE',@today=@today;
-    END TRY
-    BEGIN CATCH
-        SET @actual=ERROR_NUMBER();
-    END CATCH;
-    IF XACT_STATE()<>0 ROLLBACK TRANSACTION;
-    IF @enabled=1
-    BEGIN
-        SET @toggle=N'SET IDENTITY_INSERT dbo.'+QUOTENAME(@identity)+N' OFF;';
-        EXEC sys.sp_executesql @toggle;
-    END;
-    INSERT @Results VALUES(@name,CONVERT(NVARCHAR(50),@expected),
-        CASE WHEN @actual=0 THEN N'Accepted' ELSE CONVERT(NVARCHAR(50),@actual) END,
-        CASE WHEN @actual=@expected THEN N'PASS' ELSE N'FAIL' END);
-    SET @i+=1;
-END;
-SELECT * FROM @Results;
-SELECT COUNT(*) AS TotalTests,SUM(CASE WHEN Result=N'PASS' THEN 1 ELSE 0 END) AS Passed,
-       SUM(CASE WHEN Result=N'FAIL' THEN 1 ELSE 0 END) AS Failed FROM @Results;
-IF EXISTS(SELECT 1 FROM @Results WHERE Result=N'FAIL')
-    THROW 50004, 'One or more database constraint tests failed. Inspect the Results grid.', 1;
+-- TEST 2: Duplicate Buyer primary key. Expected SQL Server error 2627.
+BEGIN TRANSACTION;
+SET IDENTITY_INSERT dbo.Buyer ON;
+INSERT INTO dbo.Buyer(BuyerID,BusinessName,ContactEmail,City) VALUES(1,N'Duplicate',N'duplicate@example.com',N'Test');
+SET IDENTITY_INSERT dbo.Buyer OFF;
+ROLLBACK TRANSACTION;
+GO
+
+-- TEST 3: Duplicate Produce primary key. Expected SQL Server error 2627.
+BEGIN TRANSACTION;
+SET IDENTITY_INSERT dbo.Produce ON;
+INSERT INTO dbo.Produce(ProduceID,FarmID,CropName,QuantityKg,PricePerKg,HarvestDate,BestBeforeDate) VALUES(1,1,N'Test',10,10,'2026-01-01','2026-01-02');
+SET IDENTITY_INSERT dbo.Produce OFF;
+ROLLBACK TRANSACTION;
+GO
+
+-- TEST 4: Duplicate Order primary key. Expected SQL Server error 2627.
+BEGIN TRANSACTION;
+SET IDENTITY_INSERT dbo.[Order] ON;
+INSERT INTO dbo.[Order](OrderID,BuyerID,OrderDate,TotalAmount) VALUES(1,1,'2026-01-01',0);
+SET IDENTITY_INSERT dbo.[Order] OFF;
+ROLLBACK TRANSACTION;
+GO
+
+-- TEST 5: Duplicate OrderItem primary key. Expected SQL Server error 2627.
+BEGIN TRANSACTION;
+SET IDENTITY_INSERT dbo.OrderItem ON;
+INSERT INTO dbo.OrderItem(OrderItemID,OrderID,ProduceID,QuantityKg) SELECT TOP (1) OrderItemID,OrderID,ProduceID,QuantityKg FROM dbo.OrderItem;
+SET IDENTITY_INSERT dbo.OrderItem OFF;
+ROLLBACK TRANSACTION;
+GO
+
+-- TEST 6: Duplicate DeliveryRoute primary key. Expected SQL Server error 2627.
+BEGIN TRANSACTION;
+SET IDENTITY_INSERT dbo.DeliveryRoute ON;
+INSERT INTO dbo.DeliveryRoute(RouteID,FarmID,BuyerID,DistanceKm,EstimatedHours) SELECT TOP (1) RouteID,FarmID,BuyerID,DistanceKm,EstimatedHours FROM dbo.DeliveryRoute;
+SET IDENTITY_INSERT dbo.DeliveryRoute OFF;
+ROLLBACK TRANSACTION;
+GO
+
+-- TEST 7: Negative produce quantity. Expected SQL Server error 547.
+BEGIN TRANSACTION;
+INSERT INTO dbo.Produce(FarmID,CropName,QuantityKg,PricePerKg,HarvestDate,BestBeforeDate) VALUES(1,N'Test',-1,10,'2026-01-01','2026-01-02');
+ROLLBACK TRANSACTION;
+GO
+
+-- TEST 8: Negative produce price. Expected SQL Server error 547.
+BEGIN TRANSACTION;
+INSERT INTO dbo.Produce(FarmID,CropName,QuantityKg,PricePerKg,HarvestDate,BestBeforeDate) VALUES(1,N'Test',10,-1,'2026-01-01','2026-01-02');
+ROLLBACK TRANSACTION;
+GO
+
+-- TEST 9: Best-before date before harvest date. Expected SQL Server error 547.
+BEGIN TRANSACTION;
+INSERT INTO dbo.Produce(FarmID,CropName,QuantityKg,PricePerKg,HarvestDate,BestBeforeDate) VALUES(1,N'Test',10,10,'2026-01-01','2025-12-31');
+ROLLBACK TRANSACTION;
+GO
+
+-- TEST 10: Zero order item quantity. Expected SQL Server error 547.
+BEGIN TRANSACTION;
+INSERT INTO dbo.OrderItem(OrderID,ProduceID,QuantityKg) VALUES(1,1,0);
+ROLLBACK TRANSACTION;
+GO
+
+-- TEST 11: Negative order item quantity. Expected SQL Server error 547.
+BEGIN TRANSACTION;
+INSERT INTO dbo.OrderItem(OrderID,ProduceID,QuantityKg) VALUES(1,1,-1);
+ROLLBACK TRANSACTION;
+GO
+
+-- TEST 12: Invalid FarmID in Produce. Expected SQL Server error 547.
+BEGIN TRANSACTION;
+INSERT INTO dbo.Produce(FarmID,CropName,QuantityKg,PricePerKg,HarvestDate,BestBeforeDate) VALUES(-1,N'Test',10,10,'2026-01-01','2026-01-02');
+ROLLBACK TRANSACTION;
+GO
+
+-- TEST 13: Invalid BuyerID in Order. Expected SQL Server error 547.
+BEGIN TRANSACTION;
+INSERT INTO dbo.[Order](BuyerID,OrderDate,TotalAmount) VALUES(-1,'2026-01-01',0);
+ROLLBACK TRANSACTION;
+GO
+
+-- TEST 14: Invalid OrderID in OrderItem. Expected SQL Server error 547.
+BEGIN TRANSACTION;
+INSERT INTO dbo.OrderItem(OrderID,ProduceID,QuantityKg) VALUES(-1,1,1);
+ROLLBACK TRANSACTION;
+GO
+
+-- TEST 15: Invalid ProduceID in OrderItem. Expected SQL Server error 547.
+BEGIN TRANSACTION;
+INSERT INTO dbo.OrderItem(OrderID,ProduceID,QuantityKg) VALUES(1,-1,1);
+ROLLBACK TRANSACTION;
+GO
+
+-- TEST 16: Invalid FarmID in DeliveryRoute. Expected SQL Server error 547.
+BEGIN TRANSACTION;
+INSERT INTO dbo.DeliveryRoute(FarmID,BuyerID,DistanceKm,EstimatedHours) VALUES(-1,1,50,1);
+ROLLBACK TRANSACTION;
+GO
+
+-- TEST 17: Invalid BuyerID in DeliveryRoute. Expected SQL Server error 547.
+BEGIN TRANSACTION;
+INSERT INTO dbo.DeliveryRoute(FarmID,BuyerID,DistanceKm,EstimatedHours) VALUES(1,-1,50,1);
+ROLLBACK TRANSACTION;
+GO
+
+-- TEST 18: Explicit NULL order status. Expected SQL Server error 515.
+BEGIN TRANSACTION;
+INSERT INTO dbo.[Order](BuyerID,OrderDate,Status,TotalAmount) VALUES(1,'2026-01-01',NULL,0);
+ROLLBACK TRANSACTION;
+GO
+
+-- Check original record counts after running the test blocks.
+SELECT COUNT(*) AS FarmCount FROM dbo.Farm;
+SELECT COUNT(*) AS BuyerCount FROM dbo.Buyer;
+SELECT COUNT(*) AS ProduceCount FROM dbo.Produce;
+SELECT COUNT(*) AS OrderCount FROM dbo.[Order];
+SELECT COUNT(*) AS OrderItemCount FROM dbo.OrderItem;
+SELECT COUNT(*) AS DeliveryRouteCount FROM dbo.DeliveryRoute;

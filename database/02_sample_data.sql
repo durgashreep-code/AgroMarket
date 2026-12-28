@@ -1,118 +1,388 @@
--- Fictional sample data. Execute once after creating EMPTY tables.
-
+-- Sample data: run ONLY once after all six tables have been created and are empty.
+-- Do not run this file on an existing populated database.
+-- IDENTITY_INSERT permits explicitly supplied IDs so foreign keys match the seed records.
 USE AgroMarketDB;
 GO
-SET XACT_ABORT ON;
-SET NOCOUNT ON;
-DECLARE @today DATE = CAST(GETDATE() AS DATE);
-DECLARE @identityTable SYSNAME = NULL;
 
-IF EXISTS (SELECT 1 FROM dbo.Farm) OR EXISTS (SELECT 1 FROM dbo.Buyer)
-OR EXISTS (SELECT 1 FROM dbo.Produce) OR EXISTS (SELECT 1 FROM dbo.[Order])
-OR EXISTS (SELECT 1 FROM dbo.OrderItem) OR EXISTS (SELECT 1 FROM dbo.DeliveryRoute)
-    THROW 50001, 'Sample data requires all six tables to be empty. No rows were changed.', 1;
+-- Only seed the database if all six tables are empty.
+IF NOT EXISTS (SELECT 1 FROM dbo.Farm)
+AND NOT EXISTS (SELECT 1 FROM dbo.Buyer)
+AND NOT EXISTS (SELECT 1 FROM dbo.Produce)
+AND NOT EXISTS (SELECT 1 FROM dbo.[Order])
+AND NOT EXISTS (SELECT 1 FROM dbo.OrderItem)
+AND NOT EXISTS (SELECT 1 FROM dbo.DeliveryRoute)
+BEGIN
+    SET IDENTITY_INSERT dbo.Farm ON;
+    INSERT INTO dbo.Farm (FarmID,FarmName,Region,OwnerName) VALUES
+    (1, 'Green Valley Farm', 'Coimbatore', 'Ramesh'),
+    (2, 'Sunrise Organic Farm', 'Madurai', 'Kumar'),
+    (3, 'Golden Harvest Farm', 'Thanjavur', 'Murugan'),
+    (4, 'Fresh Fields Farm', 'Salem', 'Priya'),
+    (5, 'Nature Roots Farm', 'Erode', 'Suresh'),
+    (6, 'Blue Sky Farm', 'Trichy', 'Lakshmi'),
+    (7, 'Evergreen Farm', 'Dindigul', 'Arun'),
+    (8, 'Happy Soil Farm', 'Tirunelveli', 'Meena'),
+    (9, 'Royal Crops Farm', 'Villupuram', 'Ravi'),
+    (10, 'Eco Harvest Farm', 'Krishnagiri', 'Karthik');
+    SET IDENTITY_INSERT dbo.Farm OFF;
 
-BEGIN TRY
-BEGIN TRANSACTION;
+    SET IDENTITY_INSERT dbo.Buyer ON;
+    INSERT INTO dbo.Buyer (BuyerID,BusinessName,ContactEmail,City) VALUES
+    (1, 'Fresh Mart', 'buyer1@example.com', 'Chennai'),
+    (2, 'Organic Basket', 'buyer2@example.com', 'Coimbatore'),
+    (3, 'Daily Vegetables', 'buyer3@example.com', 'Madurai'),
+    (4, 'Green Wholesale', 'buyer4@example.com', 'Salem'),
+    (5, 'Farm Fresh Store', 'buyer5@example.com', 'Erode'),
+    (6, 'Healthy Foods', 'buyer6@example.com', 'Trichy'),
+    (7, 'Nature Market', 'buyer7@example.com', 'Dindigul'),
+    (8, 'City Supermarket', 'buyer8@example.com', 'Chennai'),
+    (9, 'Agro Traders', 'buyer9@example.com', 'Villupuram'),
+    (10, 'Harvest Retail', 'buyer10@example.com', 'Hosur');
+    SET IDENTITY_INSERT dbo.Buyer OFF;
 
-SET IDENTITY_INSERT dbo.Farm ON;
-SET @identityTable=N'Farm';
-INSERT INTO dbo.Farm (FarmID,FarmName,Region,OwnerName) VALUES
-(1, 'Green Valley Farm', 'Coimbatore', 'Ramesh'),
-(2, 'Sunrise Organic Farm', 'Madurai', 'Kumar'),
-(3, 'Golden Harvest Farm', 'Thanjavur', 'Murugan'),
-(4, 'Fresh Fields Farm', 'Salem', 'Priya'),
-(5, 'Nature Roots Farm', 'Erode', 'Suresh'),
-(6, 'Blue Sky Farm', 'Trichy', 'Lakshmi'),
-(7, 'Evergreen Farm', 'Dindigul', 'Arun'),
-(8, 'Happy Soil Farm', 'Tirunelveli', 'Meena'),
-(9, 'Royal Crops Farm', 'Villupuram', 'Ravi'),
-(10, 'Eco Harvest Farm', 'Krishnagiri', 'Karthik');
-SET IDENTITY_INSERT dbo.Farm OFF;
-SET @identityTable=NULL;
+    SET IDENTITY_INSERT dbo.Produce ON;
+    INSERT INTO dbo.Produce (ProduceID,FarmID,CropName,QuantityKg,PricePerKg,HarvestDate,BestBeforeDate) VALUES
+    (1, 1, 'Tomato', 500, 30, DATEADD(day, -2, CAST(GETDATE() AS DATE)), DATEADD(day, 3, CAST(GETDATE() AS DATE))),
+    (2, 1, 'Potato', 800, 25, DATEADD(day, -5, CAST(GETDATE() AS DATE)), DATEADD(day, 30, CAST(GETDATE() AS DATE))),
+    (3, 2, 'Onion', 600, 35, DATEADD(day, -4, CAST(GETDATE() AS DATE)), DATEADD(day, 25, CAST(GETDATE() AS DATE))),
+    (4, 2, 'Carrot', 350, 45, DATEADD(day, -2, CAST(GETDATE() AS DATE)), DATEADD(day, 2, CAST(GETDATE() AS DATE))),
+    (5, 3, 'Rice', 1500, 55, DATEADD(day, -10, CAST(GETDATE() AS DATE)), DATEADD(day, 180, CAST(GETDATE() AS DATE))),
+    (6, 3, 'Wheat', 1200, 40, DATEADD(day, -10, CAST(GETDATE() AS DATE)), DATEADD(day, 150, CAST(GETDATE() AS DATE))),
+    (7, 4, 'Cabbage', 300, 20, DATEADD(day, -3, CAST(GETDATE() AS DATE)), DATEADD(day, 1, CAST(GETDATE() AS DATE))),
+    (8, 4, 'Cauliflower', 200, 40, DATEADD(day, -2, CAST(GETDATE() AS DATE)), DATEADD(day, 4, CAST(GETDATE() AS DATE))),
+    (9, 5, 'Turmeric', 450, 100, DATEADD(day, -15, CAST(GETDATE() AS DATE)), DATEADD(day, 120, CAST(GETDATE() AS DATE))),
+    (10, 5, 'Ginger', 250, 80, DATEADD(day, -3, CAST(GETDATE() AS DATE)), DATEADD(day, 20, CAST(GETDATE() AS DATE))),
+    (11, 6, 'Banana', 400, 35, DATEADD(day, -2, CAST(GETDATE() AS DATE)), DATEADD(day, 2, CAST(GETDATE() AS DATE))),
+    (12, 6, 'Mango', 300, 70, DATEADD(day, -3, CAST(GETDATE() AS DATE)), DATEADD(day, 5, CAST(GETDATE() AS DATE))),
+    (13, 7, 'Beans', 45, 60, DATEADD(day, -2, CAST(GETDATE() AS DATE)), DATEADD(day, 3, CAST(GETDATE() AS DATE))),
+    (14, 7, 'Peas', 35, 65, DATEADD(day, -2, CAST(GETDATE() AS DATE)), DATEADD(day, 4, CAST(GETDATE() AS DATE))),
+    (15, 8, 'Coconut', 700, 50, DATEADD(day, -7, CAST(GETDATE() AS DATE)), DATEADD(day, 45, CAST(GETDATE() AS DATE))),
+    (16, 8, 'Groundnut', 900, 75, DATEADD(day, -15, CAST(GETDATE() AS DATE)), DATEADD(day, 120, CAST(GETDATE() AS DATE))),
+    (17, 9, 'Spinach', 25, 25, DATEADD(day, -1, CAST(GETDATE() AS DATE)), DATEADD(day, 1, CAST(GETDATE() AS DATE))),
+    (18, 9, 'Brinjal', 150, 30, DATEADD(day, -2, CAST(GETDATE() AS DATE)), DATEADD(day, 5, CAST(GETDATE() AS DATE))),
+    (19, 10, 'Apple', 200, 120, DATEADD(day, -5, CAST(GETDATE() AS DATE)), DATEADD(day, 15, CAST(GETDATE() AS DATE))),
+    (20, 10, 'Capsicum', 40, 90, DATEADD(day, -2, CAST(GETDATE() AS DATE)), DATEADD(day, 3, CAST(GETDATE() AS DATE)));
+    SET IDENTITY_INSERT dbo.Produce OFF;
 
-SET IDENTITY_INSERT dbo.Buyer ON;
-SET @identityTable=N'Buyer';
-INSERT INTO dbo.Buyer (BuyerID,BusinessName,ContactEmail,City) VALUES
-(1, 'Fresh Mart', 'buyer1@example.com', 'Chennai'),
-(2, 'Organic Basket', 'buyer2@example.com', 'Coimbatore'),
-(3, 'Daily Vegetables', 'buyer3@example.com', 'Madurai'),
-(4, 'Green Wholesale', 'buyer4@example.com', 'Salem'),
-(5, 'Farm Fresh Store', 'buyer5@example.com', 'Erode'),
-(6, 'Healthy Foods', 'buyer6@example.com', 'Trichy'),
-(7, 'Nature Market', 'buyer7@example.com', 'Dindigul'),
-(8, 'City Supermarket', 'buyer8@example.com', 'Chennai'),
-(9, 'Agro Traders', 'buyer9@example.com', 'Villupuram'),
-(10, 'Harvest Retail', 'buyer10@example.com', 'Hosur');
-SET IDENTITY_INSERT dbo.Buyer OFF;
-SET @identityTable=NULL;
+    SET IDENTITY_INSERT dbo.[Order] ON;
+    INSERT INTO dbo.[Order] (OrderID,BuyerID,OrderDate,Status,TotalAmount) VALUES
+    (1, 1, CAST(GETDATE() AS DATE), N'Placed', 1650.00),
+    (2, 2, CAST(GETDATE() AS DATE), N'Placed', 1620.00),
+    (3, 3, CAST(GETDATE() AS DATE), N'Placed', 1650.00),
+    (4, 4, CAST(GETDATE() AS DATE), N'Placed', 1620.00),
+    (5, 5, CAST(GETDATE() AS DATE), N'Placed', 1650.00),
+    (6, 6, CAST(GETDATE() AS DATE), N'Placed', 1620.00),
+    (7, 7, CAST(GETDATE() AS DATE), N'Placed', 1650.00),
+    (8, 8, CAST(GETDATE() AS DATE), N'Placed', 1620.00),
+    (9, 9, CAST(GETDATE() AS DATE), N'Placed', 1650.00),
+    (10, 10, CAST(GETDATE() AS DATE), N'Placed', 1620.00);
+    SET IDENTITY_INSERT dbo.[Order] OFF;
 
-SET IDENTITY_INSERT dbo.Produce ON;
-SET @identityTable=N'Produce';
-INSERT INTO dbo.Produce (ProduceID,FarmID,CropName,QuantityKg,PricePerKg,HarvestDate,BestBeforeDate) VALUES
-(1, 1, 'Tomato', 500, 30, DATEADD(day, -2, @today), DATEADD(day, 3, @today)),
-(2, 1, 'Potato', 800, 25, DATEADD(day, -5, @today), DATEADD(day, 30, @today)),
-(3, 2, 'Onion', 600, 35, DATEADD(day, -4, @today), DATEADD(day, 25, @today)),
-(4, 2, 'Carrot', 350, 45, DATEADD(day, -2, @today), DATEADD(day, 2, @today)),
-(5, 3, 'Rice', 1500, 55, DATEADD(day, -10, @today), DATEADD(day, 180, @today)),
-(6, 3, 'Wheat', 1200, 40, DATEADD(day, -10, @today), DATEADD(day, 150, @today)),
-(7, 4, 'Cabbage', 300, 20, DATEADD(day, -3, @today), DATEADD(day, 1, @today)),
-(8, 4, 'Cauliflower', 200, 40, DATEADD(day, -2, @today), DATEADD(day, 4, @today)),
-(9, 5, 'Turmeric', 450, 100, DATEADD(day, -15, @today), DATEADD(day, 120, @today)),
-(10, 5, 'Ginger', 250, 80, DATEADD(day, -3, @today), DATEADD(day, 20, @today)),
-(11, 6, 'Banana', 400, 35, DATEADD(day, -2, @today), DATEADD(day, 2, @today)),
-(12, 6, 'Mango', 300, 70, DATEADD(day, -3, @today), DATEADD(day, 5, @today)),
-(13, 7, 'Beans', 45, 60, DATEADD(day, -2, @today), DATEADD(day, 3, @today)),
-(14, 7, 'Peas', 35, 65, DATEADD(day, -2, @today), DATEADD(day, 4, @today)),
-(15, 8, 'Coconut', 700, 50, DATEADD(day, -7, @today), DATEADD(day, 45, @today)),
-(16, 8, 'Groundnut', 900, 75, DATEADD(day, -15, @today), DATEADD(day, 120, @today)),
-(17, 9, 'Spinach', 25, 25, DATEADD(day, -1, @today), DATEADD(day, 1, @today)),
-(18, 9, 'Brinjal', 150, 30, DATEADD(day, -2, @today), DATEADD(day, 5, @today)),
-(19, 10, 'Apple', 200, 120, DATEADD(day, -5, @today), DATEADD(day, 15, @today)),
-(20, 10, 'Capsicum', 40, 90, DATEADD(day, -2, @today), DATEADD(day, 3, @today));
-SET IDENTITY_INSERT dbo.Produce OFF;
-SET @identityTable=NULL;
+    -- 200 order lines: ten orders with twenty produce listings each.
+    INSERT INTO dbo.OrderItem (OrderID,ProduceID,QuantityKg) VALUES
+    (1, 1, 1),
+    (1, 2, 2),
+    (1, 3, 1),
+    (1, 4, 2),
+    (1, 5, 1),
+    (1, 6, 2),
+    (1, 7, 1),
+    (1, 8, 2),
+    (1, 9, 1),
+    (1, 10, 2),
+    (1, 11, 1),
+    (1, 12, 2),
+    (1, 13, 1),
+    (1, 14, 2),
+    (1, 15, 1),
+    (1, 16, 2),
+    (1, 17, 1),
+    (1, 18, 2),
+    (1, 19, 1),
+    (1, 20, 2),
+    (2, 1, 2),
+    (2, 2, 1),
+    (2, 3, 2),
+    (2, 4, 1),
+    (2, 5, 2),
+    (2, 6, 1),
+    (2, 7, 2),
+    (2, 8, 1),
+    (2, 9, 2),
+    (2, 10, 1),
+    (2, 11, 2),
+    (2, 12, 1),
+    (2, 13, 2),
+    (2, 14, 1),
+    (2, 15, 2),
+    (2, 16, 1),
+    (2, 17, 2),
+    (2, 18, 1),
+    (2, 19, 2),
+    (2, 20, 1),
+    (3, 1, 1),
+    (3, 2, 2),
+    (3, 3, 1),
+    (3, 4, 2),
+    (3, 5, 1),
+    (3, 6, 2),
+    (3, 7, 1),
+    (3, 8, 2),
+    (3, 9, 1),
+    (3, 10, 2),
+    (3, 11, 1),
+    (3, 12, 2),
+    (3, 13, 1),
+    (3, 14, 2),
+    (3, 15, 1),
+    (3, 16, 2),
+    (3, 17, 1),
+    (3, 18, 2),
+    (3, 19, 1),
+    (3, 20, 2),
+    (4, 1, 2),
+    (4, 2, 1),
+    (4, 3, 2),
+    (4, 4, 1),
+    (4, 5, 2),
+    (4, 6, 1),
+    (4, 7, 2),
+    (4, 8, 1),
+    (4, 9, 2),
+    (4, 10, 1),
+    (4, 11, 2),
+    (4, 12, 1),
+    (4, 13, 2),
+    (4, 14, 1),
+    (4, 15, 2),
+    (4, 16, 1),
+    (4, 17, 2),
+    (4, 18, 1),
+    (4, 19, 2),
+    (4, 20, 1),
+    (5, 1, 1),
+    (5, 2, 2),
+    (5, 3, 1),
+    (5, 4, 2),
+    (5, 5, 1),
+    (5, 6, 2),
+    (5, 7, 1),
+    (5, 8, 2),
+    (5, 9, 1),
+    (5, 10, 2),
+    (5, 11, 1),
+    (5, 12, 2),
+    (5, 13, 1),
+    (5, 14, 2),
+    (5, 15, 1),
+    (5, 16, 2),
+    (5, 17, 1),
+    (5, 18, 2),
+    (5, 19, 1),
+    (5, 20, 2),
+    (6, 1, 2),
+    (6, 2, 1),
+    (6, 3, 2),
+    (6, 4, 1),
+    (6, 5, 2),
+    (6, 6, 1),
+    (6, 7, 2),
+    (6, 8, 1),
+    (6, 9, 2),
+    (6, 10, 1),
+    (6, 11, 2),
+    (6, 12, 1),
+    (6, 13, 2),
+    (6, 14, 1),
+    (6, 15, 2),
+    (6, 16, 1),
+    (6, 17, 2),
+    (6, 18, 1),
+    (6, 19, 2),
+    (6, 20, 1),
+    (7, 1, 1),
+    (7, 2, 2),
+    (7, 3, 1),
+    (7, 4, 2),
+    (7, 5, 1),
+    (7, 6, 2),
+    (7, 7, 1),
+    (7, 8, 2),
+    (7, 9, 1),
+    (7, 10, 2),
+    (7, 11, 1),
+    (7, 12, 2),
+    (7, 13, 1),
+    (7, 14, 2),
+    (7, 15, 1),
+    (7, 16, 2),
+    (7, 17, 1),
+    (7, 18, 2),
+    (7, 19, 1),
+    (7, 20, 2),
+    (8, 1, 2),
+    (8, 2, 1),
+    (8, 3, 2),
+    (8, 4, 1),
+    (8, 5, 2),
+    (8, 6, 1),
+    (8, 7, 2),
+    (8, 8, 1),
+    (8, 9, 2),
+    (8, 10, 1),
+    (8, 11, 2),
+    (8, 12, 1),
+    (8, 13, 2),
+    (8, 14, 1),
+    (8, 15, 2),
+    (8, 16, 1),
+    (8, 17, 2),
+    (8, 18, 1),
+    (8, 19, 2),
+    (8, 20, 1),
+    (9, 1, 1),
+    (9, 2, 2),
+    (9, 3, 1),
+    (9, 4, 2),
+    (9, 5, 1),
+    (9, 6, 2),
+    (9, 7, 1),
+    (9, 8, 2),
+    (9, 9, 1),
+    (9, 10, 2),
+    (9, 11, 1),
+    (9, 12, 2),
+    (9, 13, 1),
+    (9, 14, 2),
+    (9, 15, 1),
+    (9, 16, 2),
+    (9, 17, 1),
+    (9, 18, 2),
+    (9, 19, 1),
+    (9, 20, 2),
+    (10, 1, 2),
+    (10, 2, 1),
+    (10, 3, 2),
+    (10, 4, 1),
+    (10, 5, 2),
+    (10, 6, 1),
+    (10, 7, 2),
+    (10, 8, 1),
+    (10, 9, 2),
+    (10, 10, 1),
+    (10, 11, 2),
+    (10, 12, 1),
+    (10, 13, 2),
+    (10, 14, 1),
+    (10, 15, 2),
+    (10, 16, 1),
+    (10, 17, 2),
+    (10, 18, 1),
+    (10, 19, 2),
+    (10, 20, 1);
 
-SET IDENTITY_INSERT dbo.[Order] ON;
-SET @identityTable=N'[Order]';
-INSERT INTO dbo.[Order] (OrderID,BuyerID,OrderDate,TotalAmount) VALUES
-(1, 1, @today, 0),
-(2, 2, @today, 0),
-(3, 3, @today, 0),
-(4, 4, @today, 0),
-(5, 5, @today, 0),
-(6, 6, @today, 0),
-(7, 7, @today, 0),
-(8, 8, @today, 0),
-(9, 9, @today, 0),
-(10, 10, @today, 0);
-SET IDENTITY_INSERT dbo.[Order] OFF;
-SET @identityTable=NULL;
-
--- 10 orders x 20 listings = 200 order items. Placed orders do not reserve stock yet.
-INSERT INTO dbo.OrderItem (OrderID,ProduceID,QuantityKg)
-SELECT o.OrderID,p.ProduceID,1+(o.OrderID+p.ProduceID)%2
-FROM dbo.[Order] o CROSS JOIN dbo.Produce p;
-
-UPDATE o SET TotalAmount=t.amount
-FROM dbo.[Order] o JOIN (
-  SELECT oi.OrderID,SUM(oi.QuantityKg*p.PricePerKg) AS amount
-  FROM dbo.OrderItem oi JOIN dbo.Produce p ON p.ProduceID=oi.ProduceID GROUP BY oi.OrderID
-) t ON o.OrderID=t.OrderID;
-
--- 100 routes. Distance and time are synthetic test values.
-INSERT INTO dbo.DeliveryRoute (FarmID,BuyerID,DistanceKm,EstimatedHours)
-SELECT f.FarmID,b.BuyerID,30+ABS(f.FarmID-b.BuyerID)*25,
-  ROUND((30+ABS(f.FarmID-b.BuyerID)*25)/40.0,2)
-FROM dbo.Farm f CROSS JOIN dbo.Buyer b;
-COMMIT TRANSACTION;
-END TRY
-BEGIN CATCH
-    IF XACT_STATE() <> 0 ROLLBACK TRANSACTION;
-    IF @identityTable = N'Farm' SET IDENTITY_INSERT dbo.Farm OFF;
-    IF @identityTable = N'Buyer' SET IDENTITY_INSERT dbo.Buyer OFF;
-    IF @identityTable = N'Produce' SET IDENTITY_INSERT dbo.Produce OFF;
-    IF @identityTable = N'[Order]' SET IDENTITY_INSERT dbo.[Order] OFF;
-    THROW;
-END CATCH;
-PRINT 'Sample data inserted: expected 350 rows across six tables.';
+    -- 100 fictional delivery routes.
+    INSERT INTO dbo.DeliveryRoute (FarmID,BuyerID,DistanceKm,EstimatedHours) VALUES
+    (1, 1, 30, 0.75),
+    (1, 2, 55, 1.38),
+    (1, 3, 80, 2.00),
+    (1, 4, 105, 2.63),
+    (1, 5, 130, 3.25),
+    (1, 6, 155, 3.88),
+    (1, 7, 180, 4.50),
+    (1, 8, 205, 5.13),
+    (1, 9, 230, 5.75),
+    (1, 10, 255, 6.38),
+    (2, 1, 55, 1.38),
+    (2, 2, 30, 0.75),
+    (2, 3, 55, 1.38),
+    (2, 4, 80, 2.00),
+    (2, 5, 105, 2.63),
+    (2, 6, 130, 3.25),
+    (2, 7, 155, 3.88),
+    (2, 8, 180, 4.50),
+    (2, 9, 205, 5.13),
+    (2, 10, 230, 5.75),
+    (3, 1, 80, 2.00),
+    (3, 2, 55, 1.38),
+    (3, 3, 30, 0.75),
+    (3, 4, 55, 1.38),
+    (3, 5, 80, 2.00),
+    (3, 6, 105, 2.63),
+    (3, 7, 130, 3.25),
+    (3, 8, 155, 3.88),
+    (3, 9, 180, 4.50),
+    (3, 10, 205, 5.13),
+    (4, 1, 105, 2.63),
+    (4, 2, 80, 2.00),
+    (4, 3, 55, 1.38),
+    (4, 4, 30, 0.75),
+    (4, 5, 55, 1.38),
+    (4, 6, 80, 2.00),
+    (4, 7, 105, 2.63),
+    (4, 8, 130, 3.25),
+    (4, 9, 155, 3.88),
+    (4, 10, 180, 4.50),
+    (5, 1, 130, 3.25),
+    (5, 2, 105, 2.63),
+    (5, 3, 80, 2.00),
+    (5, 4, 55, 1.38),
+    (5, 5, 30, 0.75),
+    (5, 6, 55, 1.38),
+    (5, 7, 80, 2.00),
+    (5, 8, 105, 2.63),
+    (5, 9, 130, 3.25),
+    (5, 10, 155, 3.88),
+    (6, 1, 155, 3.88),
+    (6, 2, 130, 3.25),
+    (6, 3, 105, 2.63),
+    (6, 4, 80, 2.00),
+    (6, 5, 55, 1.38),
+    (6, 6, 30, 0.75),
+    (6, 7, 55, 1.38),
+    (6, 8, 80, 2.00),
+    (6, 9, 105, 2.63),
+    (6, 10, 130, 3.25),
+    (7, 1, 180, 4.50),
+    (7, 2, 155, 3.88),
+    (7, 3, 130, 3.25),
+    (7, 4, 105, 2.63),
+    (7, 5, 80, 2.00),
+    (7, 6, 55, 1.38),
+    (7, 7, 30, 0.75),
+    (7, 8, 55, 1.38),
+    (7, 9, 80, 2.00),
+    (7, 10, 105, 2.63),
+    (8, 1, 205, 5.13),
+    (8, 2, 180, 4.50),
+    (8, 3, 155, 3.88),
+    (8, 4, 130, 3.25),
+    (8, 5, 105, 2.63),
+    (8, 6, 80, 2.00),
+    (8, 7, 55, 1.38),
+    (8, 8, 30, 0.75),
+    (8, 9, 55, 1.38),
+    (8, 10, 80, 2.00),
+    (9, 1, 230, 5.75),
+    (9, 2, 205, 5.13),
+    (9, 3, 180, 4.50),
+    (9, 4, 155, 3.88),
+    (9, 5, 130, 3.25),
+    (9, 6, 105, 2.63),
+    (9, 7, 80, 2.00),
+    (9, 8, 55, 1.38),
+    (9, 9, 30, 0.75),
+    (9, 10, 55, 1.38),
+    (10, 1, 255, 6.38),
+    (10, 2, 230, 5.75),
+    (10, 3, 205, 5.13),
+    (10, 4, 180, 4.50),
+    (10, 5, 155, 3.88),
+    (10, 6, 130, 3.25),
+    (10, 7, 105, 2.63),
+    (10, 8, 80, 2.00),
+    (10, 9, 55, 1.38),
+    (10, 10, 30, 0.75);
+END
+ELSE
+    PRINT N'Sample data not inserted: one or more tables already contain records.';
